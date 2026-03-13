@@ -1,0 +1,326 @@
+---
+title: "COMP7024 Assignment"
+author: "Samikshya Sharma Gyawali (22217329)"
+date: "6 March 2026"
+output: html_document
+---
+
+# Cover Page
+
+**Name:** Samikshya Sharma Gyawali  
+**Student ID:** 22217329  
+**Subject Code:** COMP7024  
+**Subject Name:** Programming for Data Science
+
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(readr)
+library(ggplot2)
+library(lubridate)
+library(knitr)
+library(kableExtra)
+```
+  
+# Data Import
+
+```{r}
+orders <- read.csv("~/Documents/samikshya00/project_orders.csv")
+products <- read.csv("~/Documents/samikshya00/project_product_info.csv")
+```
+
+# Data Preparation
+
+```{r}
+retail_data <- orders %>%
+  left_join(products, by = "StockCode") %>%
+  mutate(Revenue = Quantity * UnitPrice)
+```
+
+```{r}
+sales_data <- retail_data %>%
+  filter(!grepl("^C", InvoiceNo))
+```
+
+```{r}
+head(orders$InvoiceDate, 10)
+str(orders$InvoiceDate)
+```
+
+```{r}
+library(dplyr)
+
+sales_data <- orders %>%
+  left_join(products, by = "StockCode") %>%
+  mutate(Revenue = Quantity * UnitPrice)
+```
+
+
+#Data Inspection
+```r
+```{r}
+dim(orders)
+names(orders)
+glimpse(orders)
+
+dim(products)
+names(products)
+glimpse(products)
+
+colSums(is.na(orders))
+colSums(is.na(products))
+```
+
+# Data Preparation
+
+```r
+```{r}
+retail_data <- orders %>%
+  left_join(products, by = "StockCode") %>%
+  mutate(
+    Revenue = Quantity * UnitPrice
+  )
+```
+
+```r
+```{r}
+sales_data <- retail_data %>%
+  filter(Quantity > 0, UnitPrice > 0)
+```
+
+# Check Date Format
+
+```r
+```{r}
+head(orders$InvoiceDate, 10)
+str(orders$InvoiceDate)
+```
+
+# Convert Date
+
+```{r}
+sales_data$InvoiceDate <- dmy_hm(sales_data$InvoiceDate)
+
+head(sales_data$InvoiceDate)
+
+sum(is.na(sales_data$InvoiceDate))
+```
+
+By including this statement, we the authors of this work, verify that:
+
+- We hold a copy of this assignment that we can produce if the original is lost or
+damaged.
+- We hereby certify that no part of this assignment/product has been copied from
+any other student’s work or from any other source except where due acknowledgement
+is made in the assignment.
+- No part of this assignment/product has been written/produced for us by another
+person except where such collaboration has been authorised by the subject lecturer/
+tutor concerned.
+- We are aware that this work may be reproduced and submitted to plagiarism detection
+software programs for the purpose of detecting possible plagiarism (which
+may retain a copy on its database for future plagiarism checking).
+- We hereby certify that we have read and understand what the School of Computing,
+Engineering and Mathematics defines as minor and substantial breaches
+of misconduct as outlined in the learning guide for this unit.
+
+#template to answer the questions
+
+## Q 1
+## (a) Data Preparation & Product Revenue Analysis
+
+### Explanation
+
+This step prepares the dataset for analysis by joining the order data with the product information dataset using the product stock code. A revenue variable is then created by multiplying the quantity sold by the unit price.
+
+### Code
+
+```{r}
+product_revenue <- sales_data %>%
+  group_by(Description) %>%
+  summarise(
+    TotalRevenue = sum(Revenue, na.rm = TRUE),
+    TotalQuantity = sum(Quantity, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(TotalRevenue)) %>%
+  slice_head(n = 10)
+
+knitr::kable(product_revenue, caption = "Top 10 Products by Revenue")
+```
+```{r}
+bottom_products <- sales_data %>%
+  group_by(Description) %>%
+  summarise(TotalRevenue = sum(Revenue, na.rm = TRUE)) %>%
+  arrange(TotalRevenue) %>%
+  slice_head(n = 10)
+
+knitr::kable(bottom_products, caption = "Bottom 10 Products by Revenue")
+```
+
+```{r}
+top3 <- product_revenue %>% slice_head(n = 3)
+
+top3_share <- sum(top3$TotalRevenue) /
+              sum(product_revenue$TotalRevenue) * 100
+
+top3_share
+```
+
+### Interpretation
+
+The analysis identifies the top selling products based on revenue and quantity sold. Products generating the highest revenue represent the retailer's most successful items and may benefit from further promotion or inventory planning.
+
+# Question 2
+
+## High-Value Customer Analysis
+
+### Explanation
+
+This section evaluates customer purchasing behaviour by calculating total spending, number of orders, total items purchased, and average order value for each customer.
+
+### Code
+
+```{r}
+customer_summary <- sales_data %>%
+  filter(!is.na(CustomerID)) %>%
+  group_by(CustomerID) %>%
+  summarise(
+    TotalSpent = sum(Revenue, na.rm = TRUE),
+    TotalOrders = n_distinct(InvoiceNo),
+    TotalItems = sum(Quantity, na.rm = TRUE),
+    AvgOrderValue = TotalSpent / TotalOrders,
+    .groups = "drop"
+  ) %>%
+  arrange(desc(TotalSpent))
+
+top_customers <- customer_summary %>%
+ slice_head(n = 5)
+
+knitr::kable(top_customers, caption = "Top 10 High Value Customers")
+```
+
+```{r}
+top_customer_products <- sales_data %>%
+  filter(CustomerID %in% top_customers$CustomerID) %>%
+  group_by(CustomerID, Description) %>%
+  summarise(TotalQuantity = sum(Quantity), .groups = "drop") %>%
+  arrange(desc(TotalQuantity))
+
+knitr::kable(head(top_customer_products,10),
+             caption="Products purchased most by top customers")
+```
+
+```{r}
+ggplot(top_customers, aes(x = reorder(as.factor(CustomerID), TotalSpent), y = TotalSpent)) +
+  geom_col() +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    title = "Top 10 High Value Customers",
+    x = "Customer ID",
+    y = "Total Spending"
+  )
+```
+
+###Intrepretation
+
+The results show that a small group of customers contributes a large portion of the retailer's revenue. These high value customers are important for customer retention strategies and targeted marketing campaigns.
+
+# Question 3
+
+## Global Market Analysis
+
+###Explanation
+
+This analysis evaluates demand across countries by summarising total revenue, total quantity sold, and number of orders for each country.
+
+###Code
+
+```{r}
+country_summary <- sales_data %>%
+  group_by(Country) %>%
+  summarise(
+    TotalRevenue = sum(Revenue, na.rm = TRUE),
+    TotalQuantity = sum(Quantity, na.rm = TRUE),
+    TotalOrders = n_distinct(InvoiceNo),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(TotalRevenue))
+
+top_countries <- country_summary %>%
+  slice_head(n = 10)
+
+knitr::kable(top_countries, caption = "Top 10 Countries by Revenue")
+```
+
+```{r}
+top_product_country <- sales_data %>%
+  group_by(Country, Description) %>%
+  summarise(TotalQuantity = sum(Quantity), .groups = "drop") %>%
+  arrange(Country, desc(TotalQuantity)) %>%
+  slice_head(n = 1)
+
+knitr::kable(top_product_country,
+             caption="Top Product in Each Country")
+```
+
+```{r}
+ggplot(top_countries, aes(x = reorder(Country, TotalRevenue), y = TotalRevenue)) +
+  geom_col() +
+  coord_flip() +
+  theme_minimal() +
+  labs(
+    title = "Top 10 Countries by Revenue",
+    x = "Country",
+    y = "Total Revenue"
+  )
+```
+
+###Intrepretation
+
+The country analysis highlights the strongest international markets for the retailer. Countries generating the highest revenue represent important regions for business growth and expansion.
+
+# Question 4
+
+## Temporal Analysis & Trends
+
+This section analyses how sales revenue changes over time by aggregating revenue by month.
+
+###Code
+
+```{r}
+monthly_revenue <- sales_data %>%
+  mutate(YearMonth = floor_date(as.POSIXct(InvoiceDate), "month")) %>%
+  group_by(YearMonth) %>%
+  summarise(
+    TotalRevenue = sum(Revenue, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+knitr::kable(monthly_revenue, caption = "Monthly Revenue Trend")
+```
+
+```{r}
+ggplot(monthly_revenue, aes(x = YearMonth, y = TotalRevenue)) +
+  geom_line(linewidth = 1) +
+  geom_point() +
+  theme_minimal() +
+  labs(
+    title = "Monthly Revenue Trend",
+    x = "Month",
+    y = "Total Revenue"
+  )
+```
+###Interpretation
+
+The monthly trend analysis helps identify changes in demand over time. Peaks and declines in revenue may reflect seasonal purchasing behaviour, promotional campaigns, or shifts in customer demand.
+
+###Conclusion
+Explanation
+
+This report analysed product performance, customer behaviour, global market demand, and sales trends for the online retailer.
+
+###Summary
+
+The results indicate that revenue is concentrated among certain products, customers, and countries. Monthly sales patterns provide useful insights for forecasting demand and planning future marketing and inventory strategies.
+
